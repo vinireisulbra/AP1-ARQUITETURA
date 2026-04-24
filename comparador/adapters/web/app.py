@@ -43,10 +43,10 @@ def root() -> RedirectResponse:
 
 # ---------------- public ----------------
 @app.get("/public/")
-def public_index(request: Request):
-    products = repo.list_products_public_view()
+def public_index(request: Request, q: str | None = None):
+    products = repo.list_products_public_view(query=q)
     return TEMPLATES.TemplateResponse(
-        request, "public/index.html", _ctx(request, products=products)
+        request, "public/index.html", _ctx(request, products=products, q=q)
     )
 
 
@@ -60,10 +60,17 @@ def public_product(request: Request, product_id: str):
     if not product:
         raise HTTPException(status_code=404, detail="product not found")
     listings = repo.get_listings_for_comparison(pid)
+    history = repo.get_aggregate_price_history(pid)
+    history_series = [{"label": "Menor Preço", "data": history}]
     return TEMPLATES.TemplateResponse(
         request,
         "public/product.html",
-        _ctx(request, product=product, listings=listings),
+        _ctx(
+            request, 
+            product=product, 
+            listings=listings,
+            history_json=json.dumps(history_series).replace("</", "<\\/"),
+        ),
     )
 
 

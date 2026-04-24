@@ -3,6 +3,11 @@
 {% block content %}
 <h1>Produtos</h1>
 
+<form class="search-form" method="GET" action="/public/">
+  <input type="text" name="q" placeholder="Buscar produto..." value="{{ q or '' }}">
+  <button type="submit">Buscar</button>
+</form>
+
 {% if not products %}
 <p class="empty">
   Nenhum produto com preço disponível ainda.

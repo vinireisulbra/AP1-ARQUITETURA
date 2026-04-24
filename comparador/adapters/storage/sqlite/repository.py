@@ -252,7 +252,28 @@ class SqliteProductRepository(ProductRepository):
         return out
 
     # ---------- queries (public) ----------
-    def list_products_public_view(self) -> list[dict]:
+    def get_aggregate_price_history(
+        self, product_id: UUID
+    ) -> list[dict]:
+        """Returns the minimum price across all stores per day."""
+        sql = """
+        SELECT DATE(ps.fetched_at) as date, MIN(ps.price) as min_price
+        FROM listings l
+        JOIN price_snapshots ps ON ps.listing_id = l.id
+        WHERE l.product_id = ?
+          AND l.link_status IN ('auto', 'confirmed')
+          AND ps.price IS NOT NULL
+        GROUP BY DATE(ps.fetched_at)
+        ORDER BY date ASC
+        """
+        with self._conn() as conn:
+            return [
+                {"x": r["date"], "y": r["min_price"]}
+                for r in conn.execute(sql, (str(product_id),)).fetchall()
+            ]
+
+
+    def list_products_public_view(self, query: Optional[str] = None) -> list[dict]:
         """Products with at least one priced, observed listing. Includes a
         best-guess image (highest match_score among linked listings)."""
         sql = """
@@ -283,10 +304,16 @@ class SqliteProductRepository(ProductRepository):
                  ORDER BY c.match_score DESC LIMIT 1) AS image_url
         FROM products p
         WHERE EXISTS (SELECT 1 FROM current c WHERE c.product_id = p.id)
-        ORDER BY p.display_name
         """
+        params = []
+        if query:
+            sql += " AND p.display_name LIKE ? COLLATE NOCASE"
+            params.append(f"%{query}%")
+        
+        sql += "\nORDER BY p.display_name"
+        
         with self._conn() as conn:
-            return [dict(r) for r in conn.execute(sql).fetchall()]
+            return [dict(r) for r in conn.execute(sql, params).fetchall()]
 
     def get_listings_for_comparison(
         self, product_id: UUID

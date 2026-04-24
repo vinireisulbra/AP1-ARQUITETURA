@@ -13,9 +13,9 @@
   <a class="comparison-row" href="{{ l.url }}" target="_blank" rel="noopener">
     <div class="thumb-wrap">
       {% if l.image_url %}
-        <img src="{{ l.image_url }}" alt="" loading="lazy">
+      <img src="{{ l.image_url }}" alt="" loading="lazy">
       {% else %}
-        <div class="no-photo">📦</div>
+      <div class="no-photo">📦</div>
       {% endif %}
     </div>
     <div class="info">
@@ -26,7 +26,7 @@
     <div class="price-col">
       <span class="price">R$ {{ "%.2f"|format(l.current_price) }}</span>
       {% if l.original_price and l.original_price > l.current_price %}
-        <s class="original">R$ {{ "%.2f"|format(l.original_price) }}</s>
+      <s class="original">R$ {{ "%.2f"|format(l.original_price) }}</s>
       {% endif %}
       <span class="go">Ir à loja →</span>
     </div>
@@ -34,4 +34,53 @@
   {% endfor %}
 </div>
 {% endif %}
+
+<h2>Histórico de preços</h2>
+<div class="chart-wrap" style="position: relative; height: 300px; margin-top: 2rem; margin-bottom: 2rem;"><canvas
+    id="priceChart"></canvas></div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<script src="https://cdn.jsdelivr.net/npm/luxon@3"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-luxon@1"></script>
+<script>
+  const series = {{ history_json | safe }};
+
+  if (!series[0].data.length) {
+    document.querySelector('.chart-wrap').innerHTML =
+      '<p class="empty" style="text-align: center; color: #666;">Sem histórico suficiente ainda.</p>';
+  } else {
+    const datasets = series.map((s) => ({
+      label: s.label,
+      data: s.data,
+      borderColor: '#1e88e5',
+      backgroundColor: 'rgba(30, 136, 229, 0.15)',
+      tension: 0.2,
+      pointRadius: 3,
+      fill: true
+    }));
+    new Chart(document.getElementById('priceChart'), {
+      type: 'line',
+      data: { datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { type: 'time', time: { unit: 'day', tooltipFormat: 'dd/MM/yyyy' } },
+          y: {
+            beginAtZero: false,
+            ticks: { callback: v => 'R$ ' + Number(v).toFixed(2) }
+          },
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: ctx => ctx.dataset.label + ': R$ ' + ctx.parsed.y.toFixed(2)
+            }
+          }
+        },
+      }
+    });
+  }
+</script>
 {% endblock %}
